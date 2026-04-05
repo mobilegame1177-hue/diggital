@@ -905,8 +905,6 @@ function setupTopupHandlers() {
         });
     }
 }
-    }
-}
 
 // ==================== ВЫДВИЖНОЕ МЕНЮ (САЙДБАР) ====================
 let userSidebar = null;
