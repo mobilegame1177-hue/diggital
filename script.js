@@ -97,9 +97,54 @@ async function login(email, password) {
         showNeonNotification('Неверный email или пароль', 'error');
         return false;
     }
-    await loadCurrentUser();
-    showNeonNotification(`Добро пожаловать, ${currentUser.name}!`, 'success');
+    
+    // Пытаемся получить профиль
+    let { data: profile, error: profileError } = await sb
+        .from('profiles')
+        .select('name, role, balance, blocked')
+        .eq('id', data.user.id)
+        .single();
+    
+    // Если профиля нет – создаём
+    if (profileError || !profile) {
+        const userName = data.user.user_metadata?.name || data.user.email.split('@')[0];
+        await sb.from('profiles').insert({
+            id: data.user.id,
+            name: userName,
+            email: data.user.email,
+            role: 'user',
+            balance: 0,
+            blocked: false
+        });
+        // Повторно читаем профиль
+        const { data: newProfile } = await sb
+            .from('profiles')
+            .select('name, role, balance, blocked')
+            .eq('id', data.user.id)
+            .single();
+        profile = newProfile;
+    }
+    
+    if (profile.blocked) {
+        await sb.auth.signOut();
+        showNeonNotification('Ваш аккаунт заблокирован', 'error');
+        return false;
+    }
+    
+    currentUser = {
+        id: data.user.id,
+        email: data.user.email,
+        name: profile.name,
+        role: profile.role,
+        balance: profile.balance
+    };
+    
+    localStorage.setItem('digitalmarket_current_user', JSON.stringify(currentUser));
+    updateSidebarContent();
+    updateAdminLink();
     closeModal('authModal');
+    showNeonNotification(`Добро пожаловать, ${currentUser.name}!`, 'success');
+    
     if (pendingPurchase) {
         performPurchase(pendingPurchase);
         pendingPurchase = null;
