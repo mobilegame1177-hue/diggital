@@ -862,23 +862,49 @@ function closeModal(modalId) {
 function showTopupModal() { showModal('topupAmountModal'); }
 
 function setupTopupHandlers() {
+    // Обработчик кнопки вызова окна пополнения (в сайдбаре)
+    const topupBtn = document.getElementById('sidebarTopUpBtn');
+    if (topupBtn) {
+        topupBtn.addEventListener('click', () => {
+            if (currentUser) {
+                showTopupModal();
+            } else {
+                showNeonNotification('Сначала войдите', 'info');
+            }
+        });
+    } else {
+        console.error('Кнопка #sidebarTopUpBtn не найдена');
+    }
+
+    // Обработчик выбора суммы
     const chooseAmountBtn = document.getElementById('chooseTopupAmount');
     if (chooseAmountBtn) {
         chooseAmountBtn.addEventListener('click', () => {
             const amount = parseInt(document.getElementById('topupAmount').value);
-            if (isNaN(amount) || amount <= 0) { showNeonNotification('Введите корректную сумму', 'error'); return; }
+            if (isNaN(amount) || amount <= 0) {
+                showNeonNotification('Введите корректную сумму', 'error');
+                return;
+            }
             selectedTopupAmount = amount;
             closeModal('topupAmountModal');
             showModal('topupBankModal');
         });
     }
+
+    // Обработчик подтверждения перевода (реквизиты)
     const confirmPaymentBtn = document.getElementById('confirmPaymentBtn');
     if (confirmPaymentBtn) {
         confirmPaymentBtn.addEventListener('click', async () => {
-            if (!currentUser) { showNeonNotification('Сначала войдите', 'error'); closeModal('topupBankModal'); showModal('authModal', 'login'); return; }
+            if (!currentUser) {
+                showNeonNotification('Сначала войдите', 'error');
+                closeModal('topupBankModal');
+                return;
+            }
             await createTopupRequest(selectedTopupAmount);
             closeModal('topupBankModal');
         });
+    }
+}
     }
 }
 
