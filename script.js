@@ -153,22 +153,58 @@ async function login(email, password) {
 }
 
 async function register(name, email, password) {
+    // Проверка длины пароля
+    if (password.length < 6) {
+        showNeonNotification('Пароль должен быть не менее 6 символов', 'error');
+        return false;
+    }
+
     const { data, error } = await sb.auth.signUp({
         email,
         password,
         options: { data: { name } }
     });
+
     if (error) {
+        console.error('Ошибка регистрации Supabase:', error);
         if (error.message.includes('already registered')) {
             showNeonNotification('Пользователь с таким email уже существует', 'error');
+        } else if (error.message.includes('password')) {
+            showNeonNotification('Пароль слишком слабый. Используйте минимум 6 символов', 'error');
         } else {
-            showNeonNotification('Ошибка регистрации', 'error');
+            showNeonNotification(`Ошибка: ${error.message}`, 'error');
         }
         return false;
     }
+
+    // Если пользователь создан, но профиль не появился – создадим вручную
+    if (data.user) {
+        // Небольшая задержка, чтобы сработал триггер (на всякий случай)
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        // Проверяем, создался ли профиль автоматически
+        const { data: profile, error: profileError } = await sb
+            .from('profiles')
+            .select('*')
+            .eq('id', data.user.id)
+            .maybeSingle();
+        
+        if (!profile) {
+            // Создаём профиль вручную
+            await sb.from('profiles').insert({
+                id: data.user.id,
+                name: name,
+                email: email,
+                role: 'user',
+                balance: 0,
+                blocked: false
+            });
+        }
+    }
+
     showNeonNotification(`Регистрация прошла успешно! Добро пожаловать, ${name}!`, 'success');
     closeModal('authModal');
-    await loadCurrentUser();
+    await loadCurrentUser(); // перезагрузит пользователя и обновит сайдбар
     if (pendingPurchase) {
         performPurchase(pendingPurchase);
         pendingPurchase = null;
